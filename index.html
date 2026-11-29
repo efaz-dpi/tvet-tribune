@@ -1033,9 +1033,19 @@
           <li><button onclick="filterCategory('Tech & Research', this)">প্রযুক্তি ও গবেষণা</button></li>
         </ul>
 
-<p style="margin-top:8px; font-size:0.9rem;">
-  <a href="admin.html" style="color:#fca5a5; text-decoration:underline;">রিপোর্টার ও মডারেটর লগইন</a>
-</p>      </div>
+<div class="tt-submit-dropdown" id="ttSubmitDropdown">
+  <button type="button" class="nav-submit-btn tt-drop-trigger" onclick="toggleSubmitDropdown(event)">
+    সংবাদ পাঠান <span style="font-size: 0.8em; margin-left: 4px;">▾</span>
+  </button>
+  <div class="tt-drop-menu">
+    <a href="#submit-news" onclick="closeSubmitDropdown()">
+      <span></span> সরাসরি সংবাদ পাঠান
+    </a>
+    <a href="admin.html">
+      <span></span> রিপোর্টার লগইন
+    </a>
+  </div>
+</div>     </div>
     </nav>
   </div>
 
