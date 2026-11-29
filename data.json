@@ -33,6 +33,15 @@
   },
   "specialCards": [
     {
+      "id": 1795979333616,
+      "cardType": "greeting",
+      "personName": "এফায আলাম মাহি",
+      "designation": "সহ সভাপতি,ছাত্রদল",
+      "photo": "images/1795979331931-images.jpg",
+      "message": "আপনার দাম্পত্য জীবন সুখের হোক",
+      "createdAt": "2026-11-29T19:08:53.616Z"
+    },
+    {
       "id": 1795970784215,
       "cardType": "greeting",
       "personName": "মমমমণ",
