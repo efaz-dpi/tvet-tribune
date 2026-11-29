@@ -3,26 +3,26 @@ media:
   output: /images
 
 content:
-  - name: portal
-    label: TVET Tribune News & Ads Manager
+  - name: portal_data
+    label: টিভেট ট্রিবিউন — সংবাদ, বিজ্ঞাপন ও স্পেশাল কার্ড ম্যানেজার
     type: file
     path: data.json
     format: json
     fields:
       - name: featuredVideoId
-        label: প্রধান ইউটিউব ভিডিও লিংক বা আইডি
+        label: প্রধান ফিচার্ড ইউটিউব ভিডিও ID বা লিংক
         type: string
       - name: leadTitle
-        label: প্রধান প্রতিবেদনের শিরোনাম
+        label: প্রধান ফিচার্ড সংবাদের শিরোনাম
         type: string
       - name: featuredReporter
-        label: প্রধান ভিডিওর প্রতিবেদকের নাম
+        label: প্রধান প্রতিবেদকের নাম
         type: string
       - name: leadSummary
-        label: প্রধান প্রতিবেদনের সারসংক্ষেপ
+        label: প্রধান প্রতিবেদনের সংক্ষিপ্ত বিবরণ
         type: text
       - name: socialLinks
-        label: সোশ্যাল মিডিয়া লিংক (YouTube, Facebook, LinkedIn)
+        label: সোশ্যাল মিডিয়া লিংকসমূহ
         type: object
         fields:
           - name: youtube
@@ -34,90 +34,119 @@ content:
           - name: linkedin
             label: LinkedIn পেজ লিংক
             type: string
+      - name: ads
+        label: ওয়েবসাইট ও ফেসবুক ফটোকার্ড বিজ্ঞাপন
+        type: object
+        fields:
+          - name: topBanner
+            label: ১. ওয়েবসাইটের উপরের ব্যানার (728x90 px)
+            type: object
+            fields:
+              - name: active
+                label: বিজ্ঞাপনটি চালু রাখবেন?
+                type: boolean
+              - name: text
+                label: বিজ্ঞাপনের টেক্সট
+                type: string
+              - name: image
+                label: বিজ্ঞাপনের ছবি
+                type: image
+              - name: link
+                label: ক্লিক করলে যে লিংকে যাবে
+                type: string
+          - name: sidebarBox
+            label: ২. ডান পাশের সাইডবার বক্স (300x250 px)
+            type: object
+            fields:
+              - name: active
+                label: বিজ্ঞাপনটি চালু রাখবেন?
+                type: boolean
+              - name: text
+                label: বিজ্ঞাপনের টেক্সট
+                type: string
+              - name: image
+                label: বিজ্ঞাপনের ছবি
+                type: image
+              - name: link
+                label: ক্লিক করলে যে লিংকে যাবে
+                type: string
+          - name: midBanner
+            label: ৩. মাঝখানের ব্যানার (728x90 px)
+            type: object
+            fields:
+              - name: active
+                label: বিজ্ঞাপনটি চালু রাখবেন?
+                type: boolean
+              - name: text
+                label: বিজ্ঞাপনের টেক্সট
+                type: string
+              - name: image
+                label: বিজ্ঞাপনের ছবি
+                type: image
+              - name: link
+                label: ক্লিক করলে যে লিংকে যাবে
+                type: string
+          - name: photocardAd
+            label: ৪. ফেসবুক ফটোকার্ডের নিচের বিজ্ঞাপন (1080x120 px)
+            type: object
+            fields:
+              - name: image
+                label: বিজ্ঞাপনের ব্যানার ছবি (খালি রাখলে "YOUR AD HERE" দেখাবে)
+                type: image
+      - name: specialCards
+        label: শুভ জন্মদিন ও শুভেচ্ছা ফটোকার্ড (Save করলেই ফেসবুকে পোস্ট হবে)
+        type: object
+        list: true
+        fields:
+          - name: cardType
+            label: কার্ডের ধরন
+            type: select
+            options:
+              values:
+                - value: birthday
+                  label: শুভ জন্মদিন (Happy Birthday)
+                - value: greeting
+                  label: অভিনন্দন ও শুভেচ্ছা
+          - name: personName
+            label: ব্যক্তির নাম
+            type: string
+          - name: designation
+            label: পদবি ও প্রতিষ্ঠান (যেমন: শিক্ষার্থী, ঢাকা পলিটেকনিক ইনস্টিটিউট)
+            type: string
+          - name: photo
+            label: ব্যক্তির ছবি
+            type: image
+          - name: message
+            label: শুভেচ্ছা বার্তা
+            type: text
       - name: exclusiveVideos
-        label: এক্সক্লুসিভ ভিডিও গ্যালারি (সর্বশেষ ৩টি দেখাবে)
+        label: এক্সক্লুসিভ ভিডিও সেকশন
         type: object
         list: true
         fields:
           - name: title
             label: ভিডিওর শিরোনাম
             type: string
-            required: true
           - name: videoUrl
-            label: ইউটিউব ভিডিও লিংক বা আইডি
+            label: ইউটিউব ভিডিও লিংক বা ID
             type: string
-            required: true
           - name: date
-            label: তারিখ
+            label: প্রকাশের তারিখ
             type: string
           - name: desk
-            label: প্রতিবেদকের নাম
+            label: ডেস্ক বা বিভাগের নাম
             type: string
-      - name: ads
-        label: বিজ্ঞাপন ম্যানেজমেন্ট (Ad Slots)
-        type: object
-        fields:
-          - name: topBanner
-            label: ১. উপরের ব্যানার বিজ্ঞাপন (728x90 px)
-            type: object
-            fields:
-              - name: active
-                label: বিজ্ঞাপন চালু করুন
-                type: boolean
-              - name: text
-                label: বিকল্প বিজ্ঞাপনের লেখা
-                type: string
-              - name: image
-                label: ব্যানার ছবি
-                type: image
-              - name: link
-                label: বিজ্ঞাপনের লিংক
-                type: string
-          - name: sidebarBox
-            label: ২. ডান পাশের বক্স বিজ্ঞাপন (300x250 px)
-            type: object
-            fields:
-              - name: active
-                label: বিজ্ঞাপন চালু করুন
-                type: boolean
-              - name: text
-                label: বিকল্প বিজ্ঞাপনের লেখা
-                type: string
-              - name: image
-                label: ব্যানার ছবি
-                type: image
-              - name: link
-                label: বিজ্ঞাপনের লিংক
-                type: string
-          - name: midBanner
-            label: ৩. মাঝখানের ব্যানার বিজ্ঞাপন (728x90 px)
-            type: object
-            fields:
-              - name: active
-                label: বিজ্ঞাপন চালু করুন
-                type: boolean
-              - name: text
-                label: বিকল্প বিজ্ঞাপনের লেখা
-                type: string
-              - name: image
-                label: ব্যানার ছবি
-                type: image
-              - name: link
-                label: বিজ্ঞাপনের লিংক
-                type: string
       - name: articles
-        label: সকল সংবাদ (Articles)
+        label: সকল সংবাদ ও নোটিশ তালিকা (নতুন যোগ করলেই ফটোকার্ডসহ ফেসবুকে পোস্ট হবে)
         type: object
         list: true
         fields:
           - name: title
-            label: খবরের শিরোনাম
+            label: সংবাদের শিরোনাম
             type: string
-            required: true
           - name: cat
-            label: বিভাগ নির্বাচন করুন (Category)
+            label: বিভাগ (Category)
             type: select
-            required: true
             options:
               values:
                 - value: Notices
@@ -127,22 +156,21 @@ content:
                 - value: Job Placement
                   label: জব প্লেসমেন্ট (Job Placement)
                 - value: Campus Politics
-                  label: ক্যাম্পাস (Campus Politics)
+                  label: ক্যাম্পাস (Campus)
                 - value: Tech & Research
                   label: প্রযুক্তি ও গবেষণা (Tech & Research)
           - name: date
-            label: প্রকাশের তারিখ (যেমন: ১৪ নভেম্বর ২০২৬)
+            label: প্রকাশের তারিখ
             type: string
           - name: reporter
-            label: প্রতিবেদকের নাম
+            label: প্রতিনিধির নাম (যেমন: ঢাকা পলিটেকনিক প্রতিনিধি)
             type: string
           - name: image
-            label: ছবি যুক্ত করুন
+            label: সংবাদের ছবি (ওয়েবসাইট ও ফটোকার্ড উভয় জায়গায় বসবে)
             type: image
           - name: details
-            label: মূল খবর
+            label: বিস্তারিত সংবাদ
             type: text
-            required: true
           - name: link
-            label: মূল লিংক বা পিডিএফ যুক্ত করুন
+            label: অফিশিয়াল লিংক বা PDF URL (ঐচ্ছিক)
             type: string
