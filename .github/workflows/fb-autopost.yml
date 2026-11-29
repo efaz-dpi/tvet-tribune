@@ -1,1 +1,350 @@
+name: TVET Tribune Photocard & Facebook Automation
 
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'data.json'
+  schedule:
+    # প্রতিদিন সকাল ৭:৩০ AM (01:30 UTC) শুভ সকাল কার্ড
+    - cron: '30 1 * * *'
+    # প্রতিদিন রাত ১০:৩০ PM (16:30 UTC) আজকের যত খবর কার্ড
+    - cron: '30 16 * * *'
+  workflow_dispatch:
+    inputs:
+      post_type:
+        description: 'কোন কার্ডটি পোস্ট করতে চান? (good_morning / daily_roundup / latest_news)'
+        required: true
+        default: 'good_morning'
+
+jobs:
+  auto-post-photocard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Puppeteer
+        run: npm install puppeteer
+
+      - name: Wait 30s for Netlify deploy on push
+        if: github.event_name == 'push'
+        run: sleep 30
+
+      - name: Generate Photocard & Publish to Facebook
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          SITE_URL: "https://tvettribune.netlify.app"
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
+          MANUAL_TYPE: ${{ github.event.inputs.post_type }}
+        run: |
+          cat << 'EOF' > run-automation.js
+          const fs = require("fs");
+          const path = require("path");
+          const { execSync } = require("child_process");
+          const puppeteer = require("puppeteer");
+
+          const CAT_BN = {
+            "Notices": "নোটিশ",
+            "Training": "প্রশিক্ষণ ও ডুয়েট",
+            "Job Placement": "জব প্লেসমেন্ট",
+            "Campus Politics": "ক্যাম্পাস",
+            "Tech & Research": "প্রযুক্তি ও গবেষণা"
+          };
+
+          const toBase64 = (imgPath) => {
+            if (!imgPath) return "";
+            const cleanPath = String(imgPath).replace(/^\//, "");
+            if (fs.existsSync(cleanPath)) {
+              const ext = path.extname(cleanPath).slice(1) || "png";
+              return `data:image/${ext};base64,${fs.readFileSync(cleanPath).toString("base64")}`;
+            }
+            return imgPath;
+          };
+
+          const getBanglaDate = () => {
+            return new Intl.DateTimeFormat("bn-BD", {
+              timeZone: "Asia/Dhaka",
+              year: "numeric",
+              month: "long",
+              day: "numeric",
+              weekday: "long"
+            }).format(new Date());
+          };
+
+          const getShortBanglaDate = () => {
+            return new Intl.DateTimeFormat("bn-BD", {
+              timeZone: "Asia/Dhaka",
+              year: "numeric",
+              month: "long",
+              day: "numeric"
+            }).format(new Date());
+          };
+
+          async function renderAndPost(html, caption) {
+            const browser = await puppeteer.launch({ args: ["--no-sandbox", "--disable-setuid-sandbox"] });
+            const page = await browser.newPage();
+            await page.setViewport({ width: 1080, height: 1080 });
+            await page.setContent(html, { waitUntil: "networkidle0" });
+            await page.screenshot({ path: "output-card.png", type: "png" });
+            await browser.close();
+
+            const formData = new FormData();
+            const imageBlob = new Blob([fs.readFileSync("output-card.png")], { type: "image/png" });
+            formData.append("source", imageBlob, "tvet-tribune.png");
+            formData.append("caption", caption);
+            formData.append("access_token", process.env.FB_PAGE_TOKEN);
+
+            const res = await fetch(`https://graph.facebook.com/v19.0/${process.env.FB_PAGE_ID}/photos`, {
+              method: "POST",
+              body: formData
+            });
+            const data = await res.json();
+            console.log("Facebook API Response:", data);
+            if (data.error) process.exit(1);
+          }
+
+          (async () => {
+            const currentData = JSON.parse(fs.readFileSync("data.json", "utf8"));
+            const logoImgSrc = toBase64("images/logo.png");
+            const adImgPath = currentData.ads && currentData.ads.photocardAd ? currentData.ads.photocardAd.image : "";
+            const adImgSrc = toBase64(adImgPath);
+
+            const logoHtml = logoImgSrc
+              ? `<img src="${logoImgSrc}" />`
+              : `<div class="circular-logo-fallback">
+                   <span class="tt-abbr">TT</span>
+                   <span class="tt-sub">টিভেট ট্রিবিউন</span>
+                 </div>`;
+
+            const adSectionHtml = adImgSrc
+              ? `<img class="ad-banner-img" src="${adImgSrc}" />`
+              : `<div class="empty-ad-slot">
+                   <div class="empty-ad-left">
+                     <span class="ad-pill">ADVERTISEMENT</span>
+                     <span class="ad-title-text">YOUR AD HERE</span>
+                   </div>
+                   <div class="empty-ad-right">
+                     <strong>বিজ্ঞাপনের জন্য যোগাযোগ করুন</strong>
+                     <span>tvettribune.netlify.app</span>
+                   </div>
+                 </div>`;
+
+            const eventName = process.env.EVENT_NAME;
+            const schedule = process.env.EVENT_SCHEDULE;
+            const manualType = process.env.MANUAL_TYPE;
+
+            // ১. শুভ সকাল ফটোকার্ড (সকাল ৭:৩০ বা ম্যানুয়াল ক্লিকে)
+            if ((eventName === "schedule" && schedule === "30 1 * * *") || (eventName === "workflow_dispatch" && manualType === "good_morning")) {
+              const fullDate = getBanglaDate();
+              const gmHtml = `
+                <!DOCTYPE html><html lang="bn"><head><meta charset="UTF-8" />
+                <link rel="stylesheet" href="https://fonts.maateen.me/solaiman-lipi/font.css" />
+                <style>
+                  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'SolaimanLipi', Arial, sans-serif; }
+                  body { width: 1080px; height: 1080px; background: linear-gradient(135deg, #1e293b 0%, #334155 55%, #991b1b 100%); color: #ffffff; display: flex; flex-direction: column; justify-content: space-between; padding: 60px; text-align: center; }
+                  .top-brand { display: flex; flex-direction: column; align-items: center; }
+                  .logo-circle { width: 140px; height: 140px; border-radius: 50%; background: #ffffff; border: 5px solid #dc2626; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+                  .logo-circle img { width: 82%; height: 82%; object-fit: contain; }
+                  .circular-logo-fallback { width: 100%; height: 100%; background: linear-gradient(135deg, #1e293b, #dc2626); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+                  .tt-abbr { font-size: 40px; font-weight: 700; } .tt-sub { font-size: 14px; color: #fecaca; }
+                  .slogan { margin-top: 10px; font-size: 24px; color: #fca5a5; font-weight: 700; }
+                  .center-greeting h1 { font-size: 92px; color: #ffffff; margin-bottom: 16px; }
+                  .date-pill { display: inline-block; background: #dc2626; padding: 10px 34px; border-radius: 999px; font-size: 30px; font-weight: 700; margin-bottom: 24px; }
+                  .quote { font-size: 34px; color: #e2e8f0; line-height: 1.45; max-width: 820px; margin: 0 auto; }
+                  .footer { border-top: 2px solid rgba(255,255,255,0.2); padding-top: 20px; font-size: 24px; color: #cbd5e1; }
+                </style></head><body>
+                  <div class="top-brand"><div class="logo-circle">${logoHtml}</div><div class="slogan">TVET TRIBUNE • কারিগরির কথা বলে</div></div>
+                  <div class="center-greeting">
+                    <div class="date-pill">${fullDate}</div>
+                    <h1>শুভ সকাল</h1>
+                    <p class="quote">দক্ষতা, প্রযুক্তি ও উদ্ভাবনের পথে আপনার আজকের দিনটি হোক সফল ও সম্ভাবনাময়।</p>
+                  </div>
+                  <div class="footer">🌐 ${process.env.SITE_URL}</div>
+                </body></html>`;
+              await renderAndPost(gmHtml, `☀️ শুভ সকাল!\n📅 ${fullDate}\n\nসর্বশেষ কারিগরি ও পলিটেকনিক সংবাদ পড়তে ভিজিট করুন: ${process.env.SITE_URL}`);
+              process.exit(0);
+            }
+
+            // ২. রাত ১০:৩০ টায় "আজকের যত খবর" ফটোকার্ড
+            if ((eventName === "schedule" && schedule === "30 16 * * *") || (eventName === "workflow_dispatch" && manualType === "daily_roundup")) {
+              const articles = (currentData.articles || []).filter(a => a && a.title);
+              const top5 = articles.slice(-5).reverse();
+              if (top5.length === 0) process.exit(0);
+              const shortDate = getShortBanglaDate();
+              const listHtml = top5.map((a, i) => `<li><span class="num">${i + 1}</span><span class="txt">${a.title}</span></li>`).join("");
+              const linksCaption = top5.map((a, i) => {
+                const idx = articles.indexOf(a) + 1;
+                return `${i + 1}. ${a.title}\n🔗 ${process.env.SITE_URL}/?news=${idx}`;
+              }).join("\n\n");
+
+              const roundupHtml = `
+                <!DOCTYPE html><html lang="bn"><head><meta charset="UTF-8" />
+                <link rel="stylesheet" href="https://fonts.maateen.me/solaiman-lipi/font.css" />
+                <style>
+                  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'SolaimanLipi', Arial, sans-serif; }
+                  body { width: 1080px; height: 1080px; background: #fcfbfa; display: flex; flex-direction: column; justify-content: space-between; }
+                  .header { background: #1e293b; color: #fff; padding: 36px 50px; border-bottom: 6px solid #dc2626; display: flex; justify-content: space-between; align-items: center; }
+                  .header h1 { font-size: 52px; } .header h1 span { color: #fca5a5; }
+                  .date-tag { background: #dc2626; padding: 8px 24px; border-radius: 8px; font-size: 24px; font-weight: 700; }
+                  .news-list { list-style: none; padding: 34px 54px; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
+                  .news-list li { display: flex; align-items: flex-start; gap: 18px; border-bottom: 1px solid #e2e8f0; padding-bottom: 16px; }
+                  .news-list li:last-child { border-bottom: none; }
+                  .num { background: #dc2626; color: #fff; width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; flex-shrink: 0; margin-top: 4px; }
+                  .txt { font-size: 32px; font-weight: 700; color: #111827; line-height: 1.32; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+                  .footer { background: #334155; color: #fff; padding: 22px 50px; display: flex; justify-content: space-between; align-items: center; font-size: 24px; border-top: 4px solid #dc2626; }
+                </style></head><body>
+                  <div class="header"><div><h1>আজকের <span>যত খবর</span></h1><div style="color:#cbd5e1;font-size:22px;">টিভেট ট্রিবিউন — কারিগরির কথা বলে</div></div><div class="date-tag">${shortDate}</div></div>
+                  <ul class="news-list">${listHtml}</ul>
+                  <div class="footer"><span>বিস্তারিত পড়তে ভিজিট করুন</span><strong>tvettribune.netlify.app</strong></div>
+                </body></html>`;
+              await renderAndPost(roundupHtml, `📰 আজকের যত খবর (${shortDate})\n\n${linksCaption}`);
+              process.exit(0);
+            }
+
+            // ৩. পপ-আপ প্যানেল বা CMS থেকে নতুন ডাটা সেভ হলে (শুভ জন্মদিন অথবা নতুন সংবাদ)
+            let prevData = { articles: [], specialCards: [] };
+            try {
+              prevData = JSON.parse(execSync("git show HEAD~1:data.json").toString());
+            } catch (e) {}
+
+            const currentSpecials = (currentData.specialCards || []).filter(c => c && c.personName);
+            const prevSpecials = (prevData.specialCards || []).filter(c => c && c.personName);
+
+            // ক) যদি নতুন জন্মদিন বা শুভেচ্ছা কার্ড যোগ হয়
+            if (currentSpecials.length > prevSpecials.length) {
+              const card = currentSpecials[currentSpecials.length - 1];
+              const personImg = toBase64(card.photo);
+              const titleText = card.cardType === "birthday" ? "শুভ জন্মদিন" : "অভিনন্দন ও শুভেচ্ছা";
+              const bdayHtml = `
+                <!DOCTYPE html><html lang="bn"><head><meta charset="UTF-8" />
+                <link rel="stylesheet" href="https://fonts.maateen.me/solaiman-lipi/font.css" />
+                <style>
+                  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'SolaimanLipi', Arial, sans-serif; }
+                  body { width: 1080px; height: 1080px; background: linear-gradient(145deg, #1e293b 0%, #334155 60%, #7f1d1d 100%); color: #fff; display: flex; flex-direction: column; justify-content: space-between; align-items: center; text-align: center; padding: 54px; }
+                  .badge { background: #dc2626; font-size: 36px; font-weight: 700; padding: 10px 42px; border-radius: 999px; box-shadow: 0 8px 20px rgba(0,0,0,0.3); }
+                  .photo-ring { width: 320px; height: 320px; border-radius: 50%; border: 8px solid #ffffff; outline: 5px solid #dc2626; overflow: hidden; background: #475569; margin: 18px 0; }
+                  .photo-ring img { width: 100%; height: 100%; object-fit: cover; }
+                  .name { font-size: 54px; font-weight: 700; color: #ffffff; }
+                  .desig { font-size: 28px; color: #fca5a5; font-weight: 600; margin-top: 6px; }
+                  .msg { font-size: 28px; color: #e2e8f0; max-width: 840px; line-height: 1.45; margin-top: 16px; }
+                  .brand-foot { border-top: 2px solid rgba(255,255,255,0.2); width: 100%; padding-top: 18px; font-size: 24px; color: #cbd5e1; }
+                </style></head><body>
+                  <div class="badge">🎉 ${titleText} 🎉</div>
+                  <div class="photo-ring">${personImg ? `<img src="${personImg}" />` : ``}</div>
+                  <div>
+                    <div class="name">${card.personName}</div>
+                    <div class="desig">${card.designation || ""}</div>
+                    <p class="msg">${card.message || "টিভেট ট্রিবিউন পরিবারের পক্ষ থেকে রইল আন্তরিক শুভেচ্ছা ও শুভকামনা।"}</p>
+                  </div>
+                  <div class="brand-foot"><strong>TVET TRIBUNE</strong> • কারিগরির কথা বলে</div>
+                </body></html>`;
+              await renderAndPost(bdayHtml, `🎉 ${titleText}: ${card.personName}\n${card.designation || ""}\n\n${card.message || ""}`);
+              process.exit(0);
+            }
+
+            // খ) যদি নতুন সংবাদ যোগ হয় -> সর্বশেষ চূড়ান্ত 1080x1080 ডিজাইন (540px ছবি + 420px সাদা অংশ + 120px বিজ্ঞাপন)
+            const currentArticles = (currentData.articles || []).filter(a => a && a.title);
+            const prevArticles = (prevData.articles || []).filter(a => a && a.title);
+
+            if (currentArticles.length <= prevArticles.length && eventName !== "workflow_dispatch") {
+              console.log("No new article or special card added.");
+              process.exit(0);
+            }
+
+            const newIndex = currentArticles.length - 1;
+            const latest = currentArticles[newIndex];
+            const uid = newIndex + 1;
+            const newsLink = `${process.env.SITE_URL}/?news=${uid}`;
+            const newsImgSrc = toBase64(latest.image);
+            const catLabel = CAT_BN[latest.cat] || latest.cat || "সংবাদ";
+            const dateStr = latest.date || getShortBanglaDate();
+            const reporterStr = latest.reporter || "টিভেট ট্রিবিউন প্রতিনিধি";
+
+            const words = String(latest.title).trim().split(/\s+/);
+            let formattedHeadline = latest.title;
+            if (words.length >= 4) {
+              const start = Math.floor(words.length / 3);
+              const end = Math.ceil((words.length * 2) / 3);
+              formattedHeadline = `${words.slice(0, start).join(" ")} <span class="red-accent">${words.slice(start, end).join(" ")}</span> ${words.slice(end).join(" ")}`;
+            }
+
+            const newsCardHtml = `
+              <!DOCTYPE html>
+              <html lang="bn">
+              <head>
+                <meta charset="UTF-8" />
+                <link rel="stylesheet" href="https://fonts.maateen.me/solaiman-lipi/font.css" />
+                <style>
+                  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'SolaimanLipi', Arial, sans-serif; }
+                  body { width: 1080px; height: 1080px; background-color: #fcfbfa; overflow: hidden; }
+                  .photocard-canvas { width: 1080px; height: 1080px; background-color: #fcfbfa; position: relative; overflow: hidden; display: flex; flex-direction: column; }
+                  .photo-block { position: relative; width: 1080px; height: 540px; background: #1e293b; flex-shrink: 0; overflow: hidden; }
+                  .photo-block img { width: 100%; height: 100%; object-fit: cover; display: block; }
+                  .photo-fallback { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #334155 0%, #dc2626 100%); color: #ffffff; font-size: 54px; font-weight: 700; }
+                  .category-badge { position: absolute; top: 26px; left: 30px; background: rgba(30, 41, 59, 0.92); color: #ffffff; border-left: 6px solid #dc2626; font-size: 24px; font-weight: 700; padding: 7px 22px; border-radius: 6px; z-index: 4; }
+                  .photo-bottom-fade { position: absolute; bottom: 0; left: 0; right: 0; height: 70px; background: linear-gradient(to top, rgba(252, 251, 250, 0.85) 0%, transparent 100%); }
+                  .junction-brand-center { position: absolute; top: 540px; left: 50%; transform: translate(-50%, -75px); display: flex; flex-direction: column; align-items: center; z-index: 20; }
+                  .circular-logo-holder { width: 150px; height: 150px; border-radius: 50%; background: #ffffff; border: 6px solid #fcfbfa; outline: 3.5px solid #dc2626; box-shadow: 0 10px 26px rgba(30, 41, 59, 0.28); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+                  .circular-logo-holder img { width: 84%; height: 84%; object-fit: contain; display: block; }
+                  .circular-logo-fallback { width: 100%; height: 100%; background: linear-gradient(135deg, #1e293b 0%, #dc2626 100%); color: #ffffff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; line-height: 1.05; }
+                  .circular-logo-fallback .tt-abbr { font-size: 44px; font-weight: 700; }
+                  .circular-logo-fallback .tt-sub { font-size: 16px; font-weight: 600; color: #fecaca; margin-top: 2px; }
+                  .logo-slogan-under { margin-top: 6px; font-size: 20px; font-weight: 700; color: #dc2626; background: #fcfbfa; padding: 1px 14px; border-radius: 999px; }
+                  .editorial-block { width: 1080px; height: 420px; background-color: #fcfbfa; padding: 112px 54px 18px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; text-align: center; flex-shrink: 0; overflow: hidden; }
+                  .headline-wrap { width: 100%; flex: 1; display: flex; align-items: center; justify-content: center; }
+                  .headline-text { font-size: 44px; font-weight: 700; color: #111827; line-height: 1.28; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+                  .headline-text .red-accent { color: #dc2626; }
+                  .bottom-action-meta { display: flex; flex-direction: column; align-items: center; gap: 8px; flex-shrink: 0; }
+                  .comment-cta-pill { background-color: #dc2626; color: #ffffff; font-size: 24px; font-weight: 700; line-height: 1; padding: 8px 38px; border-radius: 999px; }
+                  .meta-reporter-date { font-size: 20px; color: #334155; font-weight: 600; }
+                  .meta-reporter-date .reporter-name { color: #dc2626; font-weight: 700; }
+                  .ad-space-block { width: 1080px; height: 120px; background-color: #1e293b; border-top: 4px solid #dc2626; flex-shrink: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+                  .ad-space-block img.ad-banner-img { width: 1080px; height: 116px; object-fit: cover; display: block; }
+                  .empty-ad-slot { width: 100%; height: 100%; padding: 0 44px; display: flex; align-items: center; justify-content: space-between; background: linear-gradient(135deg, #1e293b 0%, #334155 100%); }
+                  .empty-ad-left { display: flex; align-items: center; gap: 16px; }
+                  .ad-pill { background: #dc2626; color: #ffffff; font-size: 21px; font-weight: 700; padding: 6px 16px; border-radius: 6px; }
+                  .ad-title-text { font-size: 32px; font-weight: 700; color: #ffffff; }
+                  .empty-ad-right { text-align: right; color: #cbd5e1; font-size: 20px; }
+                  .empty-ad-right strong { display: block; color: #fca5a5; font-size: 22px; }
+                </style>
+              </head>
+              <body>
+                <div class="photocard-canvas">
+                  <div class="photo-block">
+                    <div class="category-badge">${catLabel}</div>
+                    ${newsImgSrc ? `<img src="${newsImgSrc}" />` : `<div class="photo-fallback">TVET TRIBUNE</div>`}
+                    <div class="photo-bottom-fade"></div>
+                  </div>
+                  <div class="junction-brand-center">
+                    <div class="circular-logo-holder">${logoHtml}</div>
+                    <div class="logo-slogan-under">কারিগরির কথা বলে</div>
+                  </div>
+                  <div class="editorial-block">
+                    <div class="headline-wrap"><h1 class="headline-text">${formattedHeadline}</h1></div>
+                    <div class="bottom-action-meta">
+                      <div class="comment-cta-pill">বিস্তারিত কমেন্টে</div>
+                      <div class="meta-reporter-date"><span>${dateStr}</span> । <span class="reporter-name">${reporterStr}</span></div>
+                    </div>
+                  </div>
+                  <div class="ad-space-block">${adSectionHtml}</div>
+                </div>
+              </body>
+              </html>`;
+
+            const summary = (latest.details || "").slice(0, 175);
+            const caption = `📰 ${latest.title}\n\n${summary}...\n\nবিস্তারিত পড়ুন: ${newsLink}`;
+            await renderAndPost(newsCardHtml, caption);
+          })();
+          EOF
+          node run-automation.js
