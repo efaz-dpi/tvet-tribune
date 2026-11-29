@@ -1,1 +1,223 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TVET Tribune | রিপোর্টার ও মডারেটর প্যানেল</title>
+  <link rel="stylesheet" href="https://fonts.maateen.me/solaiman-lipi/font.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'SolaimanLipi', Arial, sans-serif; }
+    body { background: #f6f5f2; color: #1e293b; min-height: 100vh; display: flex; flex-direction: column; }
+    .admin-topbar { background: #1e293b; color: #fff; padding: 14px 24px; border-bottom: 4px solid #dc2626; display: flex; justify-content: space-between; align-items: center; }
+    .brand-box { display: flex; align-items: center; gap: 12px; }
+    .brand-box img { height: 44px; width: auto; object-fit: contain; background: #fff; padding: 3px; border-radius: 6px; }
+    .brand-title { font-size: 1.5rem; font-weight: 700; }
+    .brand-title span { color: #fca5a5; }
+    .container { max-width: 760px; width: 100%; margin: 32px auto; padding: 0 16px; flex: 1; }
+    .card { background: #ffffff; border: 1px solid #e2e8f0; border-top: 5px solid #dc2626; border-radius: 12px; padding: 28px; box-shadow: 0 10px 28px rgba(30, 41, 59, 0.08); }
+    .card h2 { font-size: 1.5rem; margin-bottom: 6px; color: #1e293b; }
+    .sub-text { color: #64748b; font-size: 0.96rem; margin-bottom: 20px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-weight: 600; margin-bottom: 5px; font-size: 0.98rem; }
+    .field input, .field select, .field textarea { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 1rem; background: #f8fafc; }
+    .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: #dc2626; background: #fff; }
+    .btn-red { background: #dc2626; color: #fff; border: none; padding: 11px 22px; border-radius: 6px; font-size: 1.05rem; font-weight: 700; cursor: pointer; width: 100%; }
+    .btn-red:hover { background: #b91c1c; }
+    .tab-bar { display: flex; gap: 8px; margin-bottom: 20px; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; flex-wrap: wrap; }
+    .tab-btn { background: #f1f5f9; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 700; cursor: pointer; color: #334155; font-size: 0.96rem; }
+    .tab-btn.active { background: #dc2626; color: #fff; }
+    .user-strip { background: #fef2f2; border: 1px solid #fecaca; padding: 10px 14px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+  </style>
+</head>
+<body>
 
+  <header class="admin-topbar">
+    <div class="brand-box">
+      <img src="images/logo.png" alt="Logo" onerror="this.style.display='none'" />
+      <div>
+        <div class="brand-title">TVET <span>TRIBUNE</span></div>
+        <div style="font-size:0.85rem; color:#cbd5e1;">কারিগরির কথা বলে — অ্যাডমিন ও রিপোর্টার প্যানেল</div>
+      </div>
+    </div>
+    <a href="index.html" style="color:#fca5a5; text-decoration:none; font-weight:600;">← মূল ওয়েবসাইট</a>
+  </header>
+
+  <main class="container">
+    <!-- Login Screen -->
+    <div class="card" id="loginCard" style="max-width:440px; margin:20px auto;">
+      <h2>পোর্টাল লগইন</h2>
+      <p class="sub-text">সংবাদ ও ফটোকার্ড পাবলিশ করতে আপনার ইউজারনেম ও পাসওয়ার্ড দিন।</p>
+      <div class="field"><label>ইউজারনেম (Username)</label><input type="text" id="inUser" placeholder="যেমন: dhaka_rep" /></div>
+      <div class="field"><label>পাসওয়ার্ড (Password)</label><input type="password" id="inPass" placeholder="••••••••" /></div>
+      <button type="button" class="btn-red" onclick="doLogin()">লগইন করুন</button>
+      <p id="loginMsg" style="margin-top:12px; color:#dc2626; font-weight:600;"></p>
+    </div>
+
+    <!-- Dashboard Screen -->
+    <div class="card" id="dashCard" style="display:none;">
+      <div class="user-strip">
+        <span>স্বাগতম, <strong id="showUser" style="color:#dc2626;"></strong></span>
+        <button type="button" onclick="doLogout()" style="background:#334155; color:#fff; border:none; padding:5px 12px; border-radius:5px; cursor:pointer;">লগআউট</button>
+      </div>
+
+      <div class="tab-bar">
+        <button type="button" class="tab-btn active" id="tNews" onclick="setMode('publish_news')">১. নতুন সংবাদ পাবলিশ</button>
+        <button type="button" class="tab-btn" id="tSpecial" onclick="setMode('publish_special')">২. শুভ জন্মদিন / শুভেচ্ছা কার্ড</button>
+      </div>
+
+      <!-- News Publish Form -->
+      <div id="boxNews">
+        <div class="field"><label>সংবাদের শিরোনাম</label><input type="text" id="nTitle" placeholder="সংবাদের শিরোনাম লিখুন" /></div>
+        <div class="field">
+          <label>বিভাগ (Category)</label>
+          <select id="nCat">
+            <option value="Notices">নোটিশ</option>
+            <option value="Training">প্রশিক্ষণ ও ডুয়েট</option>
+            <option value="Job Placement">জব প্লেসমেন্ট</option>
+            <option value="Campus Politics">ক্যাম্পাস</option>
+            <option value="Tech & Research">প্রযুক্তি ও গবেষণা</option>
+          </select>
+        </div>
+        <div class="field"><label>প্রতিনিধির নাম</label><input type="text" id="nRep" placeholder="যেমন: ঢাকা পলিটেকনিক প্রতিনিধি" /></div>
+        <div class="field"><label>সংবাদের ছবি (ওয়েবসাইট ও ফটোকার্ড উভয় জায়গায় বসবে)</label><input type="file" id="nImg" accept="image/*" /></div>
+        <div class="field"><label>বিস্তারিত সংবাদ</label><textarea id="nDetails" rows="5" placeholder="ঘটনার বিস্তারিত বিবরণ লিখুন..."></textarea></div>
+        <div class="field"><label>অফিশিয়াল লিংক বা PDF URL (ঐচ্ছিক)</label><input type="url" id="nLink" placeholder="https://..." /></div>
+      </div>
+
+      <!-- Birthday / Greeting Form -->
+      <div id="boxSpecial" style="display:none;">
+        <div class="field">
+          <label>কার্ডের ধরন</label>
+          <select id="sType">
+            <option value="birthday">শুভ জন্মদিন (Happy Birthday)</option>
+            <option value="greeting">অভিনন্দন ও শুভেচ্ছা</option>
+          </select>
+        </div>
+        <div class="field"><label>ব্যক্তির নাম</label><input type="text" id="sName" placeholder="পূর্ণ নাম লিখুন" /></div>
+        <div class="field"><label>পদবি ও প্রতিষ্ঠান</label><input type="text" id="sDesig" placeholder="যেমন: শিক্ষার্থী, ঢাকা পলিটেকনিক ইনস্টিটিউট" /></div>
+        <div class="field"><label>ব্যক্তির ছবি</label><input type="file" id="sPhoto" accept="image/*" /></div>
+        <div class="field"><label>শুভেচ্ছা বার্তা</label><textarea id="sMsg" rows="3" placeholder="শুভেচ্ছা বার্তা লিখুন..."></textarea></div>
+      </div>
+
+      <button type="button" class="btn-red" id="btnPub" onclick="publishNow()">পাবলিশ করুন (ওয়েবসাইট + ফেসবুক ফটোকার্ড)</button>
+      <p id="pubMsg" style="margin-top:14px; font-weight:700; font-size:1rem;"></p>
+    </div>
+  </main>
+
+  <script>
+    let currentAction = "publish_news";
+
+    function checkAuth() {
+      const u = localStorage.getItem("tt_user");
+      const p = localStorage.getItem("tt_pass");
+      if (u && p) {
+        document.getElementById("loginCard").style.display = "none";
+        document.getElementById("dashCard").style.display = "block";
+        document.getElementById("showUser").textContent = u;
+      }
+    }
+    checkAuth();
+
+    async function doLogin() {
+      const username = document.getElementById("inUser").value.trim();
+      const password = document.getElementById("inPass").value.trim();
+      const msg = document.getElementById("loginMsg");
+      msg.textContent = "যাচাই করা হচ্ছে...";
+      try {
+        const res = await fetch("/.netlify/functions/cms-api", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "login", username, password })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "লগইন ব্যর্থ");
+        localStorage.setItem("tt_user", username);
+        localStorage.setItem("tt_pass", password);
+        msg.textContent = "";
+        checkAuth();
+      } catch (e) {
+        msg.textContent = e.message;
+      }
+    }
+
+    function doLogout() {
+      localStorage.removeItem("tt_user");
+      localStorage.removeItem("tt_pass");
+      location.reload();
+    }
+
+    function setMode(mode) {
+      currentAction = mode;
+      document.getElementById("tNews").classList.toggle("active", mode === "publish_news");
+      document.getElementById("tSpecial").classList.toggle("active", mode === "publish_special");
+      document.getElementById("boxNews").style.display = mode === "publish_news" ? "block" : "none";
+      document.getElementById("boxSpecial").style.display = mode === "publish_special" ? "block" : "none";
+    }
+
+    function readBase64(file) {
+      return new Promise((resolve, reject) => {
+        if (!file) return resolve("");
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = reject;
+        r.readAsDataURL(file);
+      });
+    }
+
+    async function publishNow() {
+      const username = localStorage.getItem("tt_user");
+      const password = localStorage.getItem("tt_pass");
+      const msg = document.getElementById("pubMsg");
+      const btn = document.getElementById("btnPub");
+      btn.disabled = true;
+      msg.style.color = "#334155";
+      msg.textContent = "পাবলিশ হচ্ছে, অনুগ্রহ করে অপেক্ষা করুন...";
+
+      try {
+        const todayBn = new Intl.DateTimeFormat("bn-BD", { year: "numeric", month: "long", day: "numeric" }).format(new Date());
+        let payload = {};
+
+        if (currentAction === "publish_news") {
+          const f = document.getElementById("nImg").files[0];
+          payload = {
+            title: document.getElementById("nTitle").value.trim(),
+            cat: document.getElementById("nCat").value,
+            date: todayBn,
+            reporter: document.getElementById("nRep").value.trim() || username,
+            details: document.getElementById("nDetails").value.trim(),
+            link: document.getElementById("nLink").value.trim() || "#",
+            imageName: f ? f.name : "",
+            imageBase64: await readBase64(f)
+          };
+        } else {
+          const f = document.getElementById("sPhoto").files[0];
+          payload = {
+            cardType: document.getElementById("sType").value,
+            personName: document.getElementById("sName").value.trim(),
+            designation: document.getElementById("sDesig").value.trim(),
+            message: document.getElementById("sMsg").value.trim(),
+            imageName: f ? f.name : "",
+            imageBase64: await readBase64(f)
+          };
+        }
+
+        const res = await fetch("/.netlify/functions/cms-api", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: currentAction, username, password, payload })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "পাবলিশ ব্যর্থ হয়েছে");
+
+        msg.style.color = "#15803d";
+        msg.textContent = "✅ সফলভাবে পাবলিশ হয়েছে! ৩০-৪০ সেকেন্ডের মধ্যে ওয়েবসাইট ও ফেসবুক পেজে ফটোকার্ডসহ পোস্ট হয়ে যাবে।";
+      } catch (e) {
+        msg.style.color = "#dc2626";
+        msg.textContent = "❌ " + e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
